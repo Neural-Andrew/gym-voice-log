@@ -1,0 +1,334 @@
+import { getLanguageMeta, resolveSarvamLangCode, type LangCode } from '../config/languages';
+
+const PROXY_BASE = '/api/sarvam';
+
+export interface ParsedWorkoutEntry {
+  exercise: string;
+  weightKg: number | null;
+  sets: number;
+  reps: number;
+  feel: 'easy' | 'moderate' | 'heavy' | 'pr';
+  coachTip: string;
+  rawInput: string;
+  language: LangCode;
+  source: 'sarvam-105b' | 'fallback';
+}
+
+function createCoachChimeDataUrl(): string {
+  // Tiny silent/chime WAV fallback in case TTS fails
+  return 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+}
+
+function extractJsonObject(raw: string): Record<string, unknown> | null {
+  const cleaned = raw
+    .replace(/```json\s*/gi, '')
+    .replace(/```\s*/g, '')
+    .trim();
+
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) return null;
+
+  try {
+    return JSON.parse(cleaned.slice(start, end + 1)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeCodeMixNumbers(input: string): string {
+  const replacements: Array<[RegExp, string]> = [
+    [/ஒரு/g, ' 1 '],
+    [/(ரெண்டு|இரண்டு)/g, ' 2 '],
+    [/(மூன்று|மூனு|மூணு|\bmoonu\b)/gi, ' 3 '],
+    [/(நாலு|நான்கு)/g, ' 4 '],
+    [/(அஞ்சு|ஐந்து)/g, ' 5 '],
+  ];
+
+  let out = input;
+  for (const [pattern, replacement] of replacements) {
+    out = out.replace(pattern, replacement);
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+function parseOptionalNumber(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return value;
+  }
+  if (typeof value === 'string') {
+    const match = value.match(/-?\d+(\.\d+)?/);
+    if (match) {
+      const n = Number(match[0]);
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+  }
+  return null;
+}
+
+function parsePositiveInt(value: unknown, fallback: number): number {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return Math.round(value);
+  }
+  if (typeof value === 'string') {
+    const match = value.match(/\d+/);
+    if (match) {
+      const n = Number(match[0]);
+      if (Number.isFinite(n) && n > 0) return Math.round(n);
+    }
+  }
+  return fallback;
+}
+
+function parseLocalFallback(rawInput: string, language: LangCode, defaultCoachTip: string): ParsedWorkoutEntry {
+  const normalized = normalizeCodeMixNumbers(rawInput);
+
+  const weightMatch = normalized.match(/(\d+(?:\.\d+)?)\s*(?:kg|kilos?|kilo)\b/i);
+  const weightKg = weightMatch ? Number(weightMatch[1]) : null;
+
+  const setsMatch = normalized.match(/(\d+)\s*(?:sets?|set)\b/i);
+  const repsMatch = normalized.match(/(\d+)\s*(?:reps?|rep)\b/i);
+
+  const sets = setsMatch ? Math.max(1, Number(setsMatch[1])) : 1;
+  const reps = repsMatch ? Math.max(1, Number(repsMatch[1])) : 10;
+
+  const lower = normalized.toLowerCase();
+  let feel: ParsedWorkoutEntry['feel'] = 'moderate';
+  if (/\b(pr|max|personal record)\b/.test(lower)) {
+    feel = 'pr';
+  } else if (/\b(heavy|hard|tough|kashtam|romba)\b/.test(lower)) {
+    feel = 'heavy';
+  } else if (/\b(easy|light)\b/.test(lower)) {
+    feel = 'easy';
+  }
+
+  const exercise =
+    rawInput
+      .replace(/\b\d+(?:\.\d+)?\s*(?:kg|kilos?|kilo|sets?|set|reps?|rep)\b/gi, '')
+      .split(/[,.]/)[0]
+      ?.trim() || 'Workout Set';
+
+  return {
+    exercise,
+    weightKg: weightKg && Number.isFinite(weightKg) ? weightKg : null,
+    sets,
+    reps,
+    feel,
+    coachTip: defaultCoachTip,
+    rawInput,
+    language,
+    source: 'fallback',
+  };
+}
+
+/**
+ * 1. Saaras v4 — Speech-to-Text
+ */
+export async function transcribeAudio(
+  audioBlob: Blob,
+  language: LangCode
+): Promise<{ transcript: string; languageCode: string }> {
+  const mimeType = (audioBlob.type || 'audio/webm').split(';')[0].trim();
+  const ext = mimeType.includes('mp4') ? 'mp4' : mimeType.includes('ogg') ? 'ogg' : 'webm';
+  const file = new File([audioBlob], `checkin.${ext}`, { type: mimeType });
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('model', 'saaras:v4');
+  formData.append('language_code', resolveSarvamLangCode(language, 'rest'));
+  formData.append('mode', 'codemix');
+
+  const res = await fetch(`${PROXY_BASE}/speech-to-text`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Saaras v4 STT failed (${res.status}): ${errText}`);
+  }
+
+  const data = (await res.json()) as { transcript?: string; language_code?: string };
+  return {
+    transcript: (data.transcript || '').trim(),
+    languageCode: data.language_code || language,
+  };
+}
+
+/**
+ * 2. Sarvam 105B — Parse natural language workout log into structured JSON
+ */
+export async function parseWorkoutWithSarvam(
+  rawInput: string,
+  language: LangCode
+): Promise<ParsedWorkoutEntry> {
+  const meta = getLanguageMeta(language);
+  const normalizedInput = normalizeCodeMixNumbers(rawInput);
+
+  const systemPrompt = [
+    'You are CheckItIn, a concise gym workout logger AI.',
+    'Parse the user message (which may be English, Indian language, or code-mixed like Hinglish/Tanglish) into strict JSON only.',
+    'Return ONLY valid JSON with these keys:',
+    '{',
+    '  "exercise": string,',
+    '  "weightKg": number | null,',
+    '  "sets": number,',
+    '  "reps": number,',
+    '  "feel": "easy" | "moderate" | "heavy" | "pr",',
+    `  "coachTip": string (1 short encouraging sentence in ${meta.label})`,
+    '}',
+  ].join('\n');
+
+  let contentSnippet = '';
+
+  try {
+    const res = await fetch(`${PROXY_BASE}/v2/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'sarvam-105b-conversations',
+        temperature: 0.2,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: normalizedInput },
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Sarvam 105B failed (${res.status})`);
+    }
+
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    contentSnippet = (data.choices?.[0]?.message?.content || '').slice(0, 240);
+    const parsed = extractJsonObject(data.choices?.[0]?.message?.content || '');
+    if (!parsed) {
+      throw new Error('No valid JSON object returned from Sarvam 105B');
+    }
+
+    const feelRaw = typeof parsed.feel === 'string' ? parsed.feel.toLowerCase() : 'moderate';
+    const feel: ParsedWorkoutEntry['feel'] =
+      feelRaw === 'easy' || feelRaw === 'moderate' || feelRaw === 'heavy' || feelRaw === 'pr'
+        ? feelRaw
+        : 'moderate';
+
+    const exercise =
+      typeof parsed.exercise === 'string' && parsed.exercise.trim()
+        ? parsed.exercise.trim()
+        : 'Workout Set';
+
+    const coachTip =
+      typeof parsed.coachTip === 'string' && parsed.coachTip.trim()
+        ? parsed.coachTip.trim()
+        : meta.defaultCoachTip;
+
+    return {
+      exercise,
+      weightKg: parseOptionalNumber(parsed.weightKg),
+      sets: parsePositiveInt(parsed.sets, 1),
+      reps: parsePositiveInt(parsed.reps, 10),
+      feel,
+      coachTip,
+      rawInput,
+      language,
+      source: 'sarvam-105b',
+    };
+  } catch (err) {
+    console.warn('Falling back to local parser:', err, contentSnippet ? { contentSnippet } : '');
+    return parseLocalFallback(rawInput, language, meta.defaultCoachTip);
+  }
+}
+
+/**
+ * 3. Bulbul v4 Flash — Text-to-Speech
+ */
+export async function speakCoachTip(text: string, language: LangCode): Promise<string> {
+  const meta = getLanguageMeta(language);
+  if (!meta.supportsTts || !text.trim()) {
+    return createCoachChimeDataUrl();
+  }
+
+  try {
+    const res = await fetch(`${PROXY_BASE}/text-to-speech`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        inputs: [text],
+        target_language_code: resolveSarvamLangCode(language, 'rest'),
+        speaker: meta.speaker,
+        model: 'bulbul:v4-flash',
+      }),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Bulbul v4 TTS failed (${res.status})`);
+    }
+
+    const data = (await res.json()) as { audios?: string[] };
+    const base64Audio = data.audios?.[0];
+    if (base64Audio) {
+      return `data:audio/wav;base64,${base64Audio}`;
+    }
+  } catch (err) {
+    console.warn('Bulbul v4 TTS fallback:', err);
+  }
+
+  return createCoachChimeDataUrl();
+}
+
+export function stopCoachTipPlayback(): void {
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // No-op
+    }
+  }
+}
+
+export function playTimerCompleteChime(): void {
+  try {
+    const audio = new Audio(createCoachChimeDataUrl());
+    void audio.play();
+  } catch {
+    // Ignore autoplay restriction errors
+  }
+}
+
+/**
+ * 4. Mayura Translate — Translate workout notes or coach tips across 11 languages
+ */
+export async function translateWorkoutText(
+  text: string,
+  sourceLanguage: LangCode,
+  targetLanguage: LangCode
+): Promise<string> {
+  if (!text.trim() || sourceLanguage === targetLanguage) {
+    return text;
+  }
+
+  const res = await fetch(`${PROXY_BASE}/translate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      input: text,
+      source_language_code: resolveSarvamLangCode(sourceLanguage, 'rest'),
+      target_language_code: resolveSarvamLangCode(targetLanguage, 'rest'),
+      model: 'mayura:v1',
+      mode: 'modern-colloquial',
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Mayura translate failed (${res.status}): ${errText}`);
+  }
+
+  const data = (await res.json()) as { translated_text?: string };
+  return data.translated_text?.trim() || text;
+}
+
+// Backward-compatible alias for App.tsx
+export const parseWorkoutLog = parseWorkoutWithSarvam;

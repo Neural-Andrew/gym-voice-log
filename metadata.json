@@ -1,0 +1,10 @@
+{
+  "name": "GymLog-AI",
+  "description": "High-energy multilingual voice workout logger and AI coaching companion inspired by Indic poster aesthetics.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
