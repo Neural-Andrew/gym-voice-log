@@ -164,7 +164,7 @@ function parseLocalFallback(
 }
 
 /**
- * 1. Saaras v4 — Speech-to-Text
+- 1. Saaras v4 — Speech-to-Text
  */
 export async function transcribeAudio(
   audioBlob: Blob,
@@ -198,7 +198,7 @@ export async function transcribeAudio(
 }
 
 /**
- * 2. Sarvam 105B — Parse natural language workout log into structured JSON
+- 2. Sarvam 105B — Parse natural language workout log into structured JSON
  */
 export async function parseWorkoutWithSarvam(
   rawInput: string,
@@ -284,7 +284,7 @@ export async function parseWorkoutWithSarvam(
 }
 
 /**
- * 3. Bulbul v4 Flash — Text-to-Speech
+- 3. Bulbul v4 Flash — Text-to-Speech
  */
 export async function speakCoachTip(text: string, language: LangCode): Promise<string> {
   const meta = getLanguageMeta(language);
@@ -340,7 +340,7 @@ export function playTimerCompleteChime(): void {
 }
 
 /**
- * 4. Mayura Translate — Translate workout notes or coach tips across 11 languages
+- 4. Mayura Translate — Translate workout notes or coach tips across 11 languages
  */
 export async function translateWorkoutText(
   text: string,
@@ -373,7 +373,7 @@ export async function translateWorkoutText(
 }
 
 /**
- * 5. Sarvam Prism — Fast calibrated muscle group classification
+- 5. Sarvam Prism — Fast calibrated muscle group classification
  */
 export async function classifyMuscleWithPrism(
   transcript: string
@@ -431,7 +431,7 @@ export async function classifyMuscleWithPrism(
 }
 
 /**
- * 6. Sarvam Document AI — Extract structured workout exercises from an image or PDF
+- 6. Sarvam Document AI — Extract structured workout exercises from an image or PDF
  */
 export async function extractWorkoutPlanWithDocAI(
   file: File,
@@ -515,7 +515,7 @@ export async function extractWorkoutPlanWithDocAI(
 }
 
 /**
- * 7. Sarvam Dictate — Clean, vocabulary-aware dictation for gym voice clips
+- 7. Sarvam Dictate — Clean, vocabulary-aware dictation for gym voice clips
  */
 export async function dictateWorkoutAudio(
   audioBlob: Blob,
@@ -532,14 +532,14 @@ export async function dictateWorkoutAudio(
   formData.append(
     'vocabulary',
     JSON.stringify([
-      { term: 'Bench Press' },
-      { term: 'Squats' },
-      { term: 'Deadlift' },
-      { term: 'Lat Pulldown' },
-      { term: 'Overhead Press' },
-      { term: 'RDL' },
-      { term: 'RPE' },
-      { term: 'PR' },
+      { word: 'Bench Press', description: 'Chest barbell press' },
+      { word: 'Squats', sounds_like: 'squat', description: 'Lower body compound lift' },
+      { word: 'Deadlift', description: 'Posterior chain lift' },
+      { word: 'Lat Pulldown', description: 'Back cable exercise' },
+      { word: 'Overhead Press', description: 'Shoulder press' },
+      { word: 'Romanian Deadlift', sounds_like: 'RDL', description: 'Hamstring hinge' },
+      { word: 'RPE', description: 'Rate of perceived exertion' },
+      { word: 'PR', description: 'Personal record' },
     ])
   );
 
@@ -567,7 +567,7 @@ export async function dictateWorkoutAudio(
 }
 
 /**
- * 8. Token Factory (Embeddings API) — Semantic vectors for workout search & similarity
+- 8. Token Factory (Embeddings API) — Semantic vectors for workout search & similarity
  */
 export async function embedWorkoutText(
   texts: string[],
