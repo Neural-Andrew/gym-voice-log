@@ -1,5 +1,15 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { AlertCircle, Code2, Dumbbell, FileScan, LayoutList, Loader2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Code2,
+  Dumbbell,
+  FileScan,
+  LayoutList,
+  Loader2,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { SupportedLanguage, WorkoutEntry, StreakData, FeelLevel } from './types/workout';
 import {
   loadLanguage,
@@ -10,6 +20,7 @@ import {
   incrementStreakOnLog,
 } from './utils/storage';
 import { inferMuscleGroup } from './utils/muscleGroup';
+import { findSimilarWorkouts } from './utils/workoutEmbeddings';
 import {
   classifyMuscleWithPrism,
   extractWorkoutPlanWithDocAI,
@@ -44,6 +55,10 @@ function createWorkoutId(): string {
   return `checkin_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function buildWorkoutSummary(entry: WorkoutEntry): string {
+  return `${entry.exercise} ${entry.muscleGroup} ${entry.sets} sets of ${entry.reps} reps at ${entry.weightKg}kg (${entry.feel}). ${entry.rawInput}`;
+}
+
 export default function App() {
   const [workouts, setWorkouts] = useState<WorkoutEntry[]>(() => loadWorkouts());
   const [streak, setStreak] = useState<StreakData>(() => loadStreak());
@@ -60,6 +75,15 @@ export default function App() {
   const [isHypeBurst, setIsHypeBurst] = useState(false);
   const [isAudioSpeaking, setIsAudioSpeaking] = useState(false);
   const [, setClockTick] = useState(0);
+
+  // Semantic search (Token Factory Embeddings) state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [similarMatches, setSimilarMatches] = useState<Array<{
+    workout: WorkoutEntry;
+    score: number;
+  }> | null>(null);
 
   const frameRef = useRef<HTMLDivElement | null>(null);
   const planInputRef = useRef<HTMLInputElement | null>(null);
@@ -263,12 +287,49 @@ export default function App() {
     [language, triggerHypeBurst]
   );
 
+  const handleSemanticSearch = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      const trimmed = searchQuery.trim();
+      if (!trimmed || workouts.length === 0) return;
+
+      setSearchError(null);
+      setIsSearching(true);
+      try {
+        const candidates = workouts.map((w) => ({
+          id: w.id,
+          summaryText: buildWorkoutSummary(w),
+          workout: w,
+        }));
+        const results = await findSimilarWorkouts(trimmed, candidates, 5);
+        setSimilarMatches(
+          results.map((r) => ({ workout: r.workout.workout, score: r.score }))
+        );
+      } catch {
+        setSearchError('Could not run semantic search right now. Please try again.');
+        setSimilarMatches(null);
+      } finally {
+        setIsSearching(false);
+      }
+    },
+    [searchQuery, workouts]
+  );
+
+  const handleClearSearch = useCallback(() => {
+    setSearchQuery('');
+    setSimilarMatches(null);
+    setSearchError(null);
+  }, []);
+
   const handleDeleteWorkout = useCallback(
     (id: string) => {
       if (playingTipId === id) {
         stopActivePlayback();
       }
       setWorkouts((prev) => prev.filter((item) => item.id !== id));
+      setSimilarMatches((prev) =>
+        prev ? prev.filter((item) => item.workout.id !== id) : null
+      );
     },
     [playingTipId, stopActivePlayback]
   );
@@ -354,6 +415,8 @@ export default function App() {
     },
     [language, playingTipId, stopActivePlayback]
   );
+
+  const displayedItems = similarMatches ?? workouts.map((w) => ({ workout: w, score: null }));
 
   return (
     <div className="poster-backdrop flex min-h-screen w-full items-start justify-center sm:items-center sm:px-6 sm:py-8">
@@ -487,21 +550,107 @@ export default function App() {
             </div>
           </div>
 
+          {/* Semantic Search Bar (Token Factory Embeddings) */}
+          {!inspectJson && workouts.length > 0 && (
+            <div className="space-y-2">
+              <form onSubmit={handleSemanticSearch} className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      if (!e.target.value.trim()) {
+                        setSimilarMatches(null);
+                        setSearchError(null);
+                      }
+                    }}
+                    placeholder='Find similar: "heavy chest day"'
+                    aria-label="Semantic workout search"
+                    className="h-10 w-full rounded-xl border-2 border-obsidian bg-paper pl-8 pr-8 text-xs font-semibold text-obsidian placeholder:text-ink-muted/80 focus-visible:border-vermilion focus-visible:outline-none"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={handleClearSearch}
+                      aria-label="Clear search"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-ink-muted hover:text-obsidian"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="submit"
+                  disabled={!searchQuery.trim() || isSearching}
+                  className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border-2 border-obsidian bg-obsidian px-3 text-[11px] font-extrabold text-paper poster-shadow hover:bg-obsidian-soft disabled:opacity-50 whitespace-nowrap"
+                >
+                  {isSearching ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5 text-marigold" aria-hidden="true" />
+                  )}
+                  <span>{isSearching ? 'Matching...' : 'Match'}</span>
+                </button>
+              </form>
+
+              {searchError && (
+                <p role="alert" className="text-[11px] font-bold text-vermilion">
+                  {searchError}
+                </p>
+              )}
+
+              {similarMatches && (
+                <div className="flex items-center justify-between text-[11px] font-bold text-ink-muted">
+                  <span>
+                    {similarMatches.length > 0
+                      ? `${similarMatches.length} semantic match${similarMatches.length === 1 ? '' : 'es'} via Token Factory`
+                      : 'No close matches found for that query.'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    className="text-vermilion underline decoration-2 underline-offset-2"
+                  >
+                    Show all
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {inspectJson ? (
             <JsonInspector workouts={workouts} />
           ) : workouts.length > 0 ? (
-            <div className="space-y-3">
-              {workouts.map((entry) => (
-                <WorkoutCard
-                  key={entry.id}
-                  entry={entry}
-                  targetLanguage={language}
-                  isPlayingTip={playingTipId === entry.id}
-                  onPlayTip={handlePlayTip}
-                  onDelete={handleDeleteWorkout}
-                />
-              ))}
-            </div>
+            displayedItems.length > 0 ? (
+              <div className="space-y-3">
+                {displayedItems.map(({ workout, score }) => (
+                  <div key={workout.id} className="space-y-1">
+                    {score !== null && (
+                      <div className="inline-flex items-center gap-1 rounded-full border border-obsidian bg-marigold-soft px-2 py-0.5 text-[10px] font-extrabold text-obsidian">
+                        <Sparkles className="h-2.5 w-2.5 text-vermilion" aria-hidden="true" />
+                        <span>{Math.round(score * 100)}% match</span>
+                      </div>
+                    )}
+                    <WorkoutCard
+                      entry={workout}
+                      targetLanguage={language}
+                      isPlayingTip={playingTipId === workout.id}
+                      onPlayTip={handlePlayTip}
+                      onDelete={handleDeleteWorkout}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-2xl border-2 border-dashed border-obsidian/30 bg-paper/60 px-4 py-6 text-center text-xs font-semibold text-ink-muted">
+                Try a broader phrase like &ldquo;upper body&rdquo; or &ldquo;heavy sets&rdquo;.
+              </div>
+            )
           ) : (
             <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-obsidian/40 bg-paper/70 px-6 py-10 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-obsidian bg-marigold text-obsidian poster-shadow">
