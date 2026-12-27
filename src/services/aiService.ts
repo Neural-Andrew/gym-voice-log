@@ -20,6 +20,32 @@ export interface PrismMuscleResult {
   probabilities: Record<string, number>;
 }
 
+export interface ExtractedPlanExercise {
+  exercise: string;
+  sets: number;
+  reps: number;
+  weightKg: number | null;
+}
+
+const WORKOUT_PLAN_SCHEMA = JSON.stringify({
+  type: 'object',
+  properties: {
+    exercises: {
+      type: 'array',
+      description: 'List of gym exercises in the workout plan',
+      items: {
+        type: 'object',
+        properties: {
+          exercise: { type: 'string' },
+          sets: { type: 'integer' },
+          reps: { type: 'integer' },
+          weightKg: { type: 'number' },
+        },
+      },
+    },
+  },
+});
+
 function createCoachChimeDataUrl(): string {
   // Tiny silent/chime WAV fallback in case TTS fails
   return 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -396,6 +422,90 @@ export async function classifyMuscleWithPrism(
   } catch {
     return null;
   }
+}
+
+/**
+ * 6. Sarvam Document AI — Extract structured workout exercises from an image or PDF
+ */
+export async function extractWorkoutPlanWithDocAI(
+  file: File,
+  language: LangCode
+): Promise<ExtractedPlanExercise[]> {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('schema', WORKOUT_PLAN_SCHEMA);
+  formData.append('language', resolveSarvamLangCode(language, 'rest'));
+
+  const startRes = await fetch(`${PROXY_BASE}/doc-ai/v1/job/extract`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!startRes.ok) {
+    const errText = await startRes.text().catch(() => '');
+    throw new Error(`Document AI job start failed (${startRes.status}): ${errText}`);
+  }
+
+  const started = (await startRes.json()) as { job_id?: string; status?: string };
+  const jobId = started.job_id;
+  if (!jobId) {
+    throw new Error('Document AI did not return a job_id');
+  }
+
+  let status = started.status || 'pending';
+  const maxAttempts = 20;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (status === 'completed' || status === 'partially_completed') break;
+    if (status === 'failed' || status === 'cancelled') {
+      throw new Error(`Document AI job ${status}`);
+    }
+
+    await new Promise((r) => setTimeout(r, 1500));
+    const statusRes = await fetch(`${PROXY_BASE}/doc-ai/v1/job/${jobId}/status`);
+    if (!statusRes.ok) {
+      throw new Error(`Document AI status check failed (${statusRes.status})`);
+    }
+    const statusData = (await statusRes.json()) as { status?: string };
+    status = statusData.status || status;
+  }
+
+  if (status !== 'completed' && status !== 'partially_completed') {
+    throw new Error('Document AI extraction timed out');
+  }
+
+  const resultsRes = await fetch(`${PROXY_BASE}/doc-ai/v1/job/${jobId}/results`);
+  if (!resultsRes.ok) {
+    const errText = await resultsRes.text().catch(() => '');
+    throw new Error(`Document AI results fetch failed (${resultsRes.status}): ${errText}`);
+  }
+
+  const resultsData = (await resultsRes.json()) as {
+    result?: {
+      exercises?: Array<{
+        exercise?: unknown;
+        sets?: unknown;
+        reps?: unknown;
+        weightKg?: unknown;
+      }>;
+    };
+  };
+
+  const rawExercises = Array.isArray(resultsData.result?.exercises)
+    ? resultsData.result.exercises
+    : [];
+
+  return rawExercises
+    .map((item) => ({
+      exercise:
+        typeof item.exercise === 'string' && item.exercise.trim()
+          ? item.exercise.trim()
+          : 'Workout Set',
+      sets: parsePositiveInt(item.sets, 1),
+      reps: parsePositiveInt(item.reps, 10),
+      weightKg: parseOptionalNumber(item.weightKg),
+    }))
+    .filter((item) => item.exercise.length > 0);
 }
 
 // Backward-compatible alias for App.tsx

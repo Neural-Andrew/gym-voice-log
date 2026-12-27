@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { AlertCircle, Code2, Dumbbell, LayoutList, X } from 'lucide-react';
+import { AlertCircle, Code2, Dumbbell, FileScan, LayoutList, Loader2, X } from 'lucide-react';
 import { SupportedLanguage, WorkoutEntry, StreakData, FeelLevel } from './types/workout';
 import {
   loadLanguage,
@@ -12,6 +12,7 @@ import {
 import { inferMuscleGroup } from './utils/muscleGroup';
 import {
   classifyMuscleWithPrism,
+  extractWorkoutPlanWithDocAI,
   parseWorkoutLog,
   speakCoachTip,
   stopCoachTipPlayback,
@@ -48,6 +49,8 @@ export default function App() {
   const [streak, setStreak] = useState<StreakData>(() => loadStreak());
   const [language, setLanguage] = useState<SupportedLanguage>(() => loadLanguage());
   const [isParsing, setIsParsing] = useState(false);
+  const [isScanningPlan, setIsScanningPlan] = useState(false);
+  const [scanStatus, setScanStatus] = useState<string | null>(null);
   const [inspectJson, setInspectJson] = useState(false);
   const [playingTipId, setPlayingTipId] = useState<string | null>(null);
   const [appError, setAppError] = useState<string | null>(null);
@@ -59,6 +62,7 @@ export default function App() {
   const [, setClockTick] = useState(0);
 
   const frameRef = useRef<HTMLDivElement | null>(null);
+  const planInputRef = useRef<HTMLInputElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const tipTimeoutRef = useRef<number | null>(null);
   const hypeTimeoutRef = useRef<number | null>(null);
@@ -135,9 +139,21 @@ export default function App() {
     };
   }, [workouts]);
 
+  const triggerHypeBurst = useCallback(() => {
+    if (hypeTimeoutRef.current !== null) {
+      window.clearTimeout(hypeTimeoutRef.current);
+    }
+    setIsHypeBurst(true);
+    hypeTimeoutRef.current = window.setTimeout(() => {
+      setIsHypeBurst(false);
+      hypeTimeoutRef.current = null;
+    }, 3800);
+  }, []);
+
   const handleLogWorkout = useCallback(
     async (text: string) => {
       setAppError(null);
+      setScanStatus(null);
       setIsParsing(true);
       try {
         const [parsed, prism] = await Promise.all([
@@ -174,14 +190,7 @@ export default function App() {
         };
         setWorkouts((prev) => [entry, ...prev]);
         setStreak((prev) => incrementStreakOnLog(prev));
-        if (hypeTimeoutRef.current !== null) {
-          window.clearTimeout(hypeTimeoutRef.current);
-        }
-        setIsHypeBurst(true);
-        hypeTimeoutRef.current = window.setTimeout(() => {
-          setIsHypeBurst(false);
-          hypeTimeoutRef.current = null;
-        }, 3800);
+        triggerHypeBurst();
       } catch (err) {
         setAppError('Could not save that workout set. Please try again.');
         throw err;
@@ -189,7 +198,69 @@ export default function App() {
         setIsParsing(false);
       }
     },
-    [language]
+    [language, triggerHypeBurst]
+  );
+
+  const handlePlanFileChange = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+
+      setAppError(null);
+      setScanStatus(`Scanning ${file.name} with Document AI...`);
+      setIsScanningPlan(true);
+
+      try {
+        const extracted = await extractWorkoutPlanWithDocAI(file, language);
+        if (extracted.length === 0) {
+          setScanStatus(null);
+          setAppError('No exercises were found in that workout plan.');
+          return;
+        }
+
+        const now = Date.now();
+        const importedEntries: WorkoutEntry[] = await Promise.all(
+          extracted.map(async (item, idx) => {
+            const label = `${item.exercise} ${item.sets}x${item.reps}${
+              item.weightKg ? ` ${item.weightKg}kg` : ''
+            }`;
+            const prism = await classifyMuscleWithPrism(label);
+            const muscleGroup =
+              prism && prism.confidence >= 0.65
+                ? (prism.muscleGroup as WorkoutEntry['muscleGroup'])
+                : inferMuscleGroup(item.exercise);
+
+            return {
+              id: createWorkoutId(),
+              exercise: item.exercise,
+              muscleGroup,
+              sets: item.sets,
+              reps: item.reps,
+              weightKg: item.weightKg ?? 0,
+              rpe: 7.5,
+              feel: 'moderate' as FeelLevel,
+              coachTip: `Imported from ${file.name} — lock in clean form on every set.`,
+              rawInput: label,
+              language,
+              timestamp: new Date(now - idx * 1000).toISOString(),
+            };
+          })
+        );
+
+        setWorkouts((prev) => [...importedEntries, ...prev]);
+        setStreak((prev) => incrementStreakOnLog(prev));
+        setScanStatus(`Imported ${importedEntries.length} exercises from ${file.name}.`);
+        triggerHypeBurst();
+      } catch (err) {
+        console.error('Document AI import failed:', err);
+        setScanStatus(null);
+        setAppError('Could not scan that workout plan. Try a clearer image or PDF.');
+      } finally {
+        setIsScanningPlan(false);
+      }
+    },
+    [language, triggerHypeBurst]
   );
 
   const handleDeleteWorkout = useCallback(
@@ -320,9 +391,23 @@ export default function App() {
             </div>
           )}
 
+          {scanStatus && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border-2 border-obsidian bg-marigold/30 px-3.5 py-2 text-xs font-bold text-obsidian poster-shadow">
+              <span>{scanStatus}</span>
+              <button
+                type="button"
+                onClick={() => setScanStatus(null)}
+                aria-label="Dismiss scan status"
+                className="shrink-0 rounded-md p-0.5 hover:bg-obsidian/10"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
           <VoiceLoggerCard
             language={language}
-            isParsing={isParsing}
+            isParsing={isParsing || isScanningPlan}
             onLogWorkout={handleLogWorkout}
             onRecordingStateChange={setIsRecordingVoice}
           />
@@ -335,8 +420,8 @@ export default function App() {
 
           <RestTimerBar onActiveChange={setIsRestTimerActive} />
 
-          {/* Feed Section Header + Developer Inspect JSON Toggle */}
-          <div className="flex items-center justify-between gap-2 pt-1">
+          {/* Feed Section Header + Scan Plan + Developer Inspect JSON Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <h2 className="font-display text-xl font-extrabold tracking-tight text-obsidian whitespace-nowrap">
               Today&apos;s Log
               <span className="ml-1.5 text-sm font-bold text-ink-muted tabular-nums">
@@ -344,37 +429,61 @@ export default function App() {
               </span>
             </h2>
 
-            <div
-              role="group"
-              aria-label="Toggle feed view"
-              className="inline-flex items-center rounded-full border-2 border-obsidian bg-paper p-0.5 poster-shadow"
-            >
+            <div className="flex items-center gap-1.5">
+              <input
+                ref={planInputRef}
+                type="file"
+                accept="image/*,application/pdf"
+                onChange={handlePlanFileChange}
+                className="hidden"
+                aria-label="Upload workout plan image or PDF"
+              />
               <button
                 type="button"
-                onClick={() => setInspectJson(false)}
-                aria-pressed={!inspectJson}
-                className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-extrabold transition-colors whitespace-nowrap ${
-                  !inspectJson
-                    ? 'bg-obsidian text-paper'
-                    : 'text-obsidian hover:bg-sand/60'
-                }`}
+                disabled={isScanningPlan || isParsing}
+                onClick={() => planInputRef.current?.click()}
+                className="inline-flex h-9 items-center gap-1 rounded-full border-2 border-obsidian bg-marigold px-2.5 text-[11px] font-extrabold text-obsidian poster-shadow transition-colors hover:bg-marigold/90 disabled:opacity-60 whitespace-nowrap"
               >
-                <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Cards</span>
+                {isScanningPlan ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <FileScan className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{isScanningPlan ? 'Scanning...' : 'Scan Plan'}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setInspectJson(true)}
-                aria-pressed={inspectJson}
-                className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-extrabold transition-colors whitespace-nowrap ${
-                  inspectJson
-                    ? 'bg-vermilion text-paper'
-                    : 'text-obsidian hover:bg-sand/60'
-                }`}
+
+              <div
+                role="group"
+                aria-label="Toggle feed view"
+                className="inline-flex items-center rounded-full border-2 border-obsidian bg-paper p-0.5 poster-shadow"
               >
-                <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Inspect JSON</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectJson(false)}
+                  aria-pressed={!inspectJson}
+                  className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-extrabold transition-colors whitespace-nowrap ${
+                    !inspectJson
+                      ? 'bg-obsidian text-paper'
+                      : 'text-obsidian hover:bg-sand/60'
+                  }`}
+                >
+                  <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Cards</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectJson(true)}
+                  aria-pressed={inspectJson}
+                  className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-extrabold transition-colors whitespace-nowrap ${
+                    inspectJson
+                      ? 'bg-vermilion text-paper'
+                      : 'text-obsidian hover:bg-sand/60'
+                  }`}
+                >
+                  <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Inspect JSON</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -402,7 +511,7 @@ export default function App() {
                 No sets logged yet
               </p>
               <p className="mt-1 max-w-[240px] text-xs font-medium text-ink-muted">
-                Hold the red mic button above or type your first set to get an AI coaching tip.
+                Hold the red mic button above, type a set, or tap Scan Plan to import a workout sheet.
               </p>
             </div>
           )}
