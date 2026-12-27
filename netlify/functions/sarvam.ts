@@ -1,8 +1,6 @@
-import type { Context } from '@netlify/functions';
-
 const SARVAM_BASE = 'https://api.sarvam.ai';
 
-export default async (req: Request, _context: Context) => {
+export default async (req: Request) => {
   const apiKey = process.env.SARVAM_API_KEY;
   if (!apiKey) {
     return new Response(
@@ -14,7 +12,6 @@ export default async (req: Request, _context: Context) => {
     );
   }
 
-  // Extract everything after /api/sarvam (or /.netlify/functions/sarvam)
   const url = new URL(req.url);
   const subPath = url.pathname
     .replace(/^\/api\/sarvam/, '')
@@ -27,7 +24,6 @@ export default async (req: Request, _context: Context) => {
 
   const contentType = req.headers.get('content-type');
   if (contentType) {
-    // Preserve multipart boundary for Saaras v4, Dictate, and Document AI uploads
     headers.set('Content-Type', contentType);
   }
 
