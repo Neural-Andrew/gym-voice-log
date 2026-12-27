@@ -27,6 +27,12 @@ export interface ExtractedPlanExercise {
   weightKg: number | null;
 }
 
+export interface DictateWorkoutResult {
+  text: string;
+  transcript: string;
+  languageCode: string | null;
+}
+
 const WORKOUT_PLAN_SCHEMA = JSON.stringify({
   type: 'object',
   properties: {
@@ -506,6 +512,96 @@ export async function extractWorkoutPlanWithDocAI(
       weightKg: parseOptionalNumber(item.weightKg),
     }))
     .filter((item) => item.exercise.length > 0);
+}
+
+/**
+ * 7. Sarvam Dictate — Clean, vocabulary-aware dictation for gym voice clips
+ */
+export async function dictateWorkoutAudio(
+  audioBlob: Blob,
+  language: LangCode
+): Promise<DictateWorkoutResult> {
+  const mimeType = (audioBlob.type || 'audio/webm').split(';')[0].trim();
+  const ext = mimeType.includes('mp4') ? 'mp4' : mimeType.includes('ogg') ? 'ogg' : 'webm';
+  const file = new File([audioBlob], `dictate.${ext}`, { type: mimeType });
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('language_code', resolveSarvamLangCode(language, 'rest'));
+  formData.append('mode', 'codemix');
+  formData.append(
+    'vocabulary',
+    JSON.stringify([
+      { term: 'Bench Press' },
+      { term: 'Squats' },
+      { term: 'Deadlift' },
+      { term: 'Lat Pulldown' },
+      { term: 'Overhead Press' },
+      { term: 'RDL' },
+      { term: 'RPE' },
+      { term: 'PR' },
+    ])
+  );
+
+  const res = await fetch(`${PROXY_BASE}/v2/dictate`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Sarvam Dictate failed (${res.status}): ${errText}`);
+  }
+
+  const data = (await res.json()) as {
+    text?: string;
+    transcript?: string;
+    language_code?: string | null;
+  };
+
+  return {
+    text: (data.text || data.transcript || '').trim(),
+    transcript: (data.transcript || '').trim(),
+    languageCode: data.language_code ?? null,
+  };
+}
+
+/**
+ * 8. Token Factory (Embeddings API) — Semantic vectors for workout search & similarity
+ */
+export async function embedWorkoutText(
+  texts: string[],
+  kind: 'document' | 'query' = 'document'
+): Promise<number[][]> {
+  if (texts.length === 0) return [];
+
+  const formatted = texts.map((t) =>
+    kind === 'query'
+      ? `task: search result | query: ${t}`
+      : `title: none | text: ${t}`
+  );
+
+  const res = await fetch(`${PROXY_BASE}/v2/embeddings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'embeddinggemma-2',
+      input: formatted,
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Token Factory embeddings failed (${res.status}): ${errText}`);
+  }
+
+  const data = (await res.json()) as {
+    data?: Array<{ embedding?: number[]; index?: number }>;
+  };
+
+  return (data.data ?? [])
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    .map((item) => item.embedding ?? []);
 }
 
 // Backward-compatible alias for App.tsx
