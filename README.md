@@ -1,20 +1,83 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# CheckItIn — Multilingual Voice & Document AI Gym Logger
 
-# Run and deploy your AI Studio app
+**CheckItIn** is a fast, voice-first workout logger built for Indian gyms. Hold the mic to log sets in natural speech or code-mixed Indian languages (like Tanglish/Hinglish), scan a photo or PDF of your workout plan with **Sarvam Document AI**, get instant muscle-group tagging via **Sarvam Prism**, and hear spoken coaching tips back in your language with **Bulbul v4 Flash**.
 
-This contains everything you need to run your app locally.
+---
 
-View your app in AI Studio: https://ai.studio/apps/5b8251a1-45f5-4ae4-a240-19918bbf0129
+## Sarvam AI Stack (6 Verified Products)
+
+| Product | Model / Endpoint | Role in CheckItIn |
+| :--- | :--- | :--- |
+| **Saaras v4 (STT)** | `saaras:v4` (`/speech-to-text`) | Transcribes gym voice notes in `codemix` mode across 11 Indian languages |
+| **Sarvam 105B** | `sarvam-105b-conversations` (`/v2/chat/completions`) | Parses natural-language/code-mixed logs into structured JSON (`exercise`, `sets`, `reps`, `weightKg`, `feel`, `coachTip`) |
+| **Bulbul v4 Flash (TTS)** | `bulbul:v4-flash` (`/text-to-speech`) | Reads personalized coaching tips aloud in the user's selected language |
+| **Mayura / Sarvam Translate** | `mayura:v1` (`/translate`) | Translates workout notes and coach tips across all 11 supported languages (`modern-colloquial` mode) |
+| **Sarvam Prism** | `sarvam-prism` (`/v2/systemone`) | Fast calibrated classification of exercises into muscle groups (`Chest`, `Back`, `Legs`, `Shoulders`, `Arms`, `Core`, `Cardio`) |
+| **Sarvam Document AI** | `/doc-ai/v1/job/extract` | Scans uploaded workout plan images/PDFs into structured exercises, sets, reps, and weights |
+
+---
+
+## Supported Indian Languages (11)
+
+CheckItIn supports voice logging, translation, and coaching across **11 Indian languages**:
+
+1. **English (India)** (`en-IN`)
+2. **Hindi** (`hi-IN`)
+3. **Tamil** (`ta-IN`)
+4. **Telugu** (`te-IN`)
+5. **Kannada** (`kn-IN`)
+6. **Malayalam** (`ml-IN`)
+7. **Bengali** (`bn-IN`)
+8. **Marathi** (`mr-IN`)
+9. **Gujarati** (`gu-IN`)
+10. **Punjabi** (`pa-IN`)
+11. **Odia** (`od-IN`)
+
+*(Supports code-mixed input like Tanglish and Hinglish out of the box.)*
+
+---
+
+## Key Features
+
+* **Hold-to-Talk Voice Logging:** Record a set in any supported language and convert it straight into structured cards.
+* **Scan Plan (Document AI):** Upload a `.png`, `.jpg`, or `.pdf` workout sheet to batch-import exercises, sets, reps, and weights automatically.
+* **Instant Muscle Tagging (Sarvam Prism):** Each logged or imported exercise is classified into its primary muscle group with confidence fallback.
+* **Live Translation & Spoken Coach Tips:** Translate tips with Mayura and play them back via Bulbul v4 Flash.
+* **Inspect JSON View:** Toggle between polished workout cards and the raw structured JSON log.
+* **Rest Timer, Streaks & Daily Summary:** Track total sets, total volume (kg), and daily streaks with local persistence.
+
+---
+
+## Tech Stack
+
+* **Frontend:** React, TypeScript, Vite, Tailwind CSS, Lucide Icons
+* **AI Backend Proxy:** `/api/sarvam/*` proxy routing requests securely to `https://api.sarvam.ai` using `SARVAM_API_KEY`
+
+---
 
 ## Run Locally
 
-**Prerequisites:**  Node.js
+**Prerequisites:** Node.js (v18+)
+
+**Install dependencies:**
+   ```bash
+   npm install
+
+Configure environment variables:
+Create a .env.local file in the project root and add your Sarvam API key:
+
+Code snippet
+SARVAM_API_KEY=your_sarvam_api_key_here
+Start the dev server:
+
+Bash
+npm run dev
+Open http://localhost:3000/ in your browser.
 
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Save `README.md`, then run this in PowerShell to commit and push:
+
+```powershell
+git add README.md
+git commit -m "Docs: Update README with all 6 Sarvam products and 11 languages"
+git push
