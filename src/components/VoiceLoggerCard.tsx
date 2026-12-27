@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { ArrowRight, Loader2, Mic, Square, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { LANGUAGE_OPTIONS, SupportedLanguage } from '../types/workout';
-import { transcribeAudio } from '../services/aiService';
+import { transcribeAudio, dictateWorkoutAudio } from '../services/aiService';
 
 interface VoiceLoggerCardProps {
   language: SupportedLanguage;
@@ -70,6 +70,7 @@ export function VoiceLoggerCard({
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [useDictate, setUseDictate] = useState(false);
 
   useEffect(() => {
     onRecordingStateChange?.(isRecording);
@@ -86,6 +87,7 @@ export function VoiceLoggerCard({
   const isTranscribingRef = useRef(false);
   const isParsingRef = useRef(isParsing);
   const languageRef = useRef(language);
+  const useDictateRef = useRef(false);
   const pendingStopRef = useRef(false);
   const pointerHeldRef = useRef(false);
   const pressStartRef = useRef(0);
@@ -93,6 +95,7 @@ export function VoiceLoggerCard({
 
   isParsingRef.current = isParsing;
   languageRef.current = language;
+  useDictateRef.current = useDictate;
 
   const activeLang =
     LANGUAGE_OPTIONS.find((opt) => opt.code === language) ?? LANGUAGE_OPTIONS[0];
@@ -223,20 +226,40 @@ export function VoiceLoggerCard({
         }
 
         const currentLang = languageRef.current;
+        const shouldDictate = useDictateRef.current;
         isTranscribingRef.current = true;
         setIsTranscribing(true);
 
         try {
-          const { transcript } = await transcribeAudio(audioBlob, currentLang);
+          const result = shouldDictate
+            ? await dictateWorkoutAudio(audioBlob, currentLang)
+            : await transcribeAudio(audioBlob, currentLang);
+
+          const transcript =
+            ('text' in result && typeof result.text === 'string' && result.text.trim()) ||
+            result.transcript.trim();
+
+          if (!transcript) {
+            setMicError('No speech detected. Try speaking closer to the mic or type below.');
+            return;
+          }
+
           if (!isMountedRef.current) return;
           setInputText(transcript);
           await onLogWorkout(transcript);
           if (!isMountedRef.current) return;
           setInputText('');
-          setStatusMessage(`Logged: "${transcript}"`);
-        } catch {
+          setStatusMessage(
+            shouldDictate ? `Dictated & logged: "${transcript}"` : `Logged: "${transcript}"`
+          );
+        } catch (err) {
           if (isMountedRef.current) {
-            setMicError('Could not process your voice log. Your text is kept below to retry.');
+            const msg = err instanceof Error ? err.message : '';
+            setMicError(
+              msg.includes('30 s')
+                ? 'Dictate clips must be under 30s. Trim your recording or switch off Dictate.'
+                : 'Could not process your voice log. Your text is kept below to retry.'
+            );
           }
         } finally {
           isTranscribingRef.current = false;
@@ -395,18 +418,33 @@ export function VoiceLoggerCard({
             Say your set in {activeLang.label} — AI handles the rest.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setMicError(null);
-            setStatusMessage(null);
-            setInputText(activeLang.samplePrompt);
-          }}
-          disabled={isBusy || isRecording}
-          className="shrink-0 text-xs font-bold text-vermilion underline decoration-2 underline-offset-2 hover:text-vermilion-dark disabled:opacity-50 whitespace-nowrap"
-        >
-          Try sample
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setUseDictate((prev) => !prev)}
+            disabled={isBusy || isRecording}
+            aria-pressed={useDictate}
+            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap transition-colors disabled:opacity-50 ${
+              useDictate
+                ? 'border-obsidian bg-marigold text-obsidian'
+                : 'border-obsidian/40 bg-cream text-ink-muted hover:text-obsidian'
+            }`}
+          >
+            {useDictate ? 'Dictate: ON' : 'Dictate'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMicError(null);
+              setStatusMessage(null);
+              setInputText(activeLang.samplePrompt);
+            }}
+            disabled={isBusy || isRecording}
+            className="text-xs font-bold text-vermilion underline decoration-2 underline-offset-2 hover:text-vermilion-dark disabled:opacity-50 whitespace-nowrap"
+          >
+            Try sample
+          </button>
+        </div>
       </div>
 
       {/* Hold to Log Mic Control */}
@@ -451,7 +489,9 @@ export function VoiceLoggerCard({
         <div className="mt-4 text-center">
           <p className="font-display text-base font-extrabold text-obsidian tabular-nums">
             {isTranscribing
-              ? 'Transcribing voice...'
+              ? useDictate
+                ? 'Dictating voice...'
+                : 'Transcribing voice...'
               : isStarting
               ? 'Opening mic...'
               : isRecording
