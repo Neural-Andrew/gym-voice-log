@@ -14,6 +14,12 @@ export interface ParsedWorkoutEntry {
   source: 'sarvam-105b' | 'fallback';
 }
 
+export interface PrismMuscleResult {
+  muscleGroup: string;
+  confidence: number;
+  probabilities: Record<string, number>;
+}
+
 function createCoachChimeDataUrl(): string {
   // Tiny silent/chime WAV fallback in case TTS fails
   return 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -80,7 +86,11 @@ function parsePositiveInt(value: unknown, fallback: number): number {
   return fallback;
 }
 
-function parseLocalFallback(rawInput: string, language: LangCode, defaultCoachTip: string): ParsedWorkoutEntry {
+function parseLocalFallback(
+  rawInput: string,
+  language: LangCode,
+  defaultCoachTip: string
+): ParsedWorkoutEntry {
   const normalized = normalizeCodeMixNumbers(rawInput);
 
   const weightMatch = normalized.match(/(\d+(?:\.\d+)?)\s*(?:kg|kilos?|kilo)\b/i);
@@ -328,6 +338,64 @@ export async function translateWorkoutText(
 
   const data = (await res.json()) as { translated_text?: string };
   return data.translated_text?.trim() || text;
+}
+
+/**
+ * 5. Sarvam Prism — Fast calibrated muscle group classification
+ */
+export async function classifyMuscleWithPrism(
+  transcript: string
+): Promise<PrismMuscleResult | null> {
+  if (!transcript.trim()) return null;
+
+  try {
+    const res = await fetch(`${PROXY_BASE}/v2/systemone`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'sarvam-prism',
+        state: transcript,
+        questions: {
+          muscle_group: {
+            type: 'choice',
+            instructions: 'Which primary muscle group does this exercise train?',
+            criteria: {
+              Chest: 'Bench press, push-ups, chest flyes, dips',
+              Back: 'Pull-ups, rows, lat pulldown, deadlift',
+              Legs: 'Squats, lunges, leg press, calf raises, RDL',
+              Shoulders: 'Overhead press, lateral raise, face pull',
+              Arms: 'Bicep curls, tricep pushdowns, hammer curls',
+              Core: 'Planks, crunches, leg raises, twists',
+              Cardio: 'Running, cycling, rowing, jump rope',
+            },
+          },
+        },
+      }),
+    });
+
+    if (!res.ok) return null;
+
+    const data = (await res.json()) as {
+      answers?: {
+        muscle_group?: {
+          choice?: string;
+          confidence?: number;
+          probabilities?: Record<string, number>;
+        };
+      };
+    };
+
+    const mg = data?.answers?.muscle_group;
+    if (!mg?.choice) return null;
+
+    return {
+      muscleGroup: mg.choice,
+      confidence: typeof mg.confidence === 'number' ? mg.confidence : 0,
+      probabilities: mg.probabilities ?? {},
+    };
+  } catch {
+    return null;
+  }
 }
 
 // Backward-compatible alias for App.tsx

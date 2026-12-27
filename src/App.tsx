@@ -11,6 +11,7 @@ import {
 } from './utils/storage';
 import { inferMuscleGroup } from './utils/muscleGroup';
 import {
+  classifyMuscleWithPrism,
   parseWorkoutLog,
   speakCoachTip,
   stopCoachTipPlayback,
@@ -139,11 +140,21 @@ export default function App() {
       setAppError(null);
       setIsParsing(true);
       try {
-        const parsed = await parseWorkoutLog(text, language);
+        const [parsed, prism] = await Promise.all([
+          parseWorkoutLog(text, language),
+          classifyMuscleWithPrism(text),
+        ]);
+
+        const fallbackMuscleGroup = inferMuscleGroup(parsed.exercise);
+        const muscleGroup =
+          prism && prism.confidence >= 0.65
+            ? (prism.muscleGroup as WorkoutEntry['muscleGroup'])
+            : fallbackMuscleGroup;
+
         const entry: WorkoutEntry = {
           id: createWorkoutId(),
           exercise: parsed.exercise,
-          muscleGroup: inferMuscleGroup(parsed.exercise),
+          muscleGroup,
           sets: parsed.sets,
           reps: parsed.reps,
           weightKg: parsed.weightKg ?? 0,
