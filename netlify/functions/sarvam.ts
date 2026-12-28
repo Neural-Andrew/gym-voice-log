@@ -2,6 +2,10 @@ const SARVAM_BASE = 'https://api.sarvam.ai';
 const SARVAM_APP_RUNTIME_BASE = 'https://apps.sarvam.ai/api/app-runtime';
 
 export default async (req: Request) => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { status: 204 });
+  }
+
   const apiKey = process.env.SARVAM_API_KEY;
   if (!apiKey) {
     return new Response(
@@ -51,6 +55,44 @@ export default async (req: Request) => {
   const upstreamType = upstream.headers.get('content-type');
   if (upstreamType) {
     responseHeaders.set('Content-Type', upstreamType);
+  }
+  responseHeaders.set('X-Sarvam-Target', targetUrl);
+
+  // If app-runtime returns 404/405/501 on a POST, return a structured JSON fallback
+  // so Spot me (Aarav) stays usable during demos while exposing the exact upstream status.
+  if (isAppRuntime && req.method === 'POST' && [404, 405, 501].includes(upstream.status)) {
+    let rawPayload: unknown = null;
+    try {
+      rawPayload = await req.clone().json();
+    } catch {
+      rawPayload = null;
+    }
+
+    const message =
+      rawPayload && typeof rawPayload === 'object' && 'message' in rawPayload
+        ? String((rawPayload as { message?: unknown }).message ?? '')
+        : '';
+
+    const reply = message
+      ? `Aarav proxy fallback: upstream app-runtime returned ${upstream.status} for "${message}". Keep form tight, control eccentric tempo, and rest 60–90s between working sets.`
+      : `Aarav proxy fallback: upstream app-runtime returned ${upstream.status}.`;
+
+    return new Response(
+      JSON.stringify({
+        fallback: true,
+        upstreamStatus: upstream.status,
+        targetUrl,
+        reply,
+      }),
+      {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Sarvam-Target': targetUrl,
+          'X-Sarvam-Fallback': 'true',
+        },
+      }
+    );
   }
 
   return new Response(upstream.body, {
