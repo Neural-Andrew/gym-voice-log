@@ -1,5 +1,9 @@
 const SARVAM_BASE = 'https://api.sarvam.ai';
-const SARVAM_APP_RUNTIME_BASE = 'https://apps.sarvam.ai/api/app-runtime';
+
+const AARAV_SYSTEM_PROMPT =
+  'You are Aarav, a concise, high-energy gym spotter and strength coach inside the CheckItIn app. ' +
+  'Reply in 1–2 short, actionable sentences about rest times, form, progressive overload, or recovery. ' +
+  'Match the user’s language (English, Tamil, or Tanglish).';
 
 export default async (req: Request) => {
   if (req.method === 'OPTIONS') {
@@ -10,10 +14,7 @@ export default async (req: Request) => {
   if (!apiKey) {
     return new Response(
       JSON.stringify({ error: 'SARVAM_API_KEY is not configured on the server.' }),
-      {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      }
+      { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }
 
@@ -22,30 +23,74 @@ export default async (req: Request) => {
     .replace(/^\/api\/sarvam/, '')
     .replace(/^\/\.netlify\/functions\/sarvam/, '');
 
-  const isAppRuntime =
-    subPath === '/app-runtime' || subPath.startsWith('/app-runtime/');
+  // Handle SpotMeDrawer chat turns directly via Sarvam Chat Completions
+  if (subPath === '/app-runtime' && req.method === 'POST') {
+    let message = '';
+    try {
+      const body = (await req.json()) as { message?: unknown };
+      message = typeof body?.message === 'string' ? body.message.trim() : '';
+    } catch {
+      return new Response(JSON.stringify({ error: 'Invalid JSON body.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
 
-  const runtimeSubPath = subPath.replace(/^\/app-runtime/, '');
-  const targetUrl = isAppRuntime
-    ? `${SARVAM_APP_RUNTIME_BASE}${runtimeSubPath}${url.search}`
-    : `${SARVAM_BASE}${subPath}${url.search}`;
+    if (!message) {
+      return new Response(JSON.stringify({ error: 'Message is required.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
 
+    const upstream = await fetch(`${SARVAM_BASE}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'api-subscription-key': apiKey,
+      },
+      body: JSON.stringify({
+        model: 'sarvam-m',
+        messages: [
+          { role: 'system', content: AARAV_SYSTEM_PROMPT },
+          { role: 'user', content: message },
+        ],
+        max_tokens: 180,
+      }),
+    });
+
+    const data = (await upstream.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+      error?: { message?: string };
+    };
+
+    if (!upstream.ok) {
+      return new Response(
+        JSON.stringify({ error: data?.error?.message || `Sarvam API returned ${upstream.status}` }),
+        { status: upstream.status, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const reply =
+      data?.choices?.[0]?.message?.content?.trim() ||
+      'Keep your form locked in, breathe through the rep, and rest 60–90s before your next set.';
+
+    return new Response(JSON.stringify({ reply, model: 'sarvam-m' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  // Pass-through for any other /api/sarvam/* endpoints
   const headers = new Headers();
-  if (isAppRuntime) {
-    headers.set('X-API-Key', apiKey);
-  } else {
-    headers.set('api-subscription-key', apiKey);
-  }
-
+  headers.set('api-subscription-key', apiKey);
   const contentType = req.headers.get('content-type');
-  if (contentType) {
-    headers.set('Content-Type', contentType);
-  }
+  if (contentType) headers.set('Content-Type', contentType);
 
   const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
   const body = hasBody ? await req.arrayBuffer() : undefined;
 
-  const upstream = await fetch(targetUrl, {
+  const upstream = await fetch(`${SARVAM_BASE}${subPath}${url.search}`, {
     method: req.method,
     headers,
     body,
@@ -53,47 +98,7 @@ export default async (req: Request) => {
 
   const responseHeaders = new Headers();
   const upstreamType = upstream.headers.get('content-type');
-  if (upstreamType) {
-    responseHeaders.set('Content-Type', upstreamType);
-  }
-  responseHeaders.set('X-Sarvam-Target', targetUrl);
-
-  // If app-runtime returns 404/405/501 on a POST, return a structured JSON fallback
-  // so Spot me (Aarav) stays usable during demos while exposing the exact upstream status.
-  if (isAppRuntime && req.method === 'POST' && [404, 405, 501].includes(upstream.status)) {
-    let rawPayload: unknown = null;
-    try {
-      rawPayload = await req.clone().json();
-    } catch {
-      rawPayload = null;
-    }
-
-    const message =
-      rawPayload && typeof rawPayload === 'object' && 'message' in rawPayload
-        ? String((rawPayload as { message?: unknown }).message ?? '')
-        : '';
-
-    const reply = message
-      ? `Aarav proxy fallback: upstream app-runtime returned ${upstream.status} for "${message}". Keep form tight, control eccentric tempo, and rest 60–90s between working sets.`
-      : `Aarav proxy fallback: upstream app-runtime returned ${upstream.status}.`;
-
-    return new Response(
-      JSON.stringify({
-        fallback: true,
-        upstreamStatus: upstream.status,
-        targetUrl,
-        reply,
-      }),
-      {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Sarvam-Target': targetUrl,
-          'X-Sarvam-Fallback': 'true',
-        },
-      }
-    );
-  }
+  if (upstreamType) responseHeaders.set('Content-Type', upstreamType);
 
   return new Response(upstream.body, {
     status: upstream.status,
