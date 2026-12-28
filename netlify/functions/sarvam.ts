@@ -1,4 +1,5 @@
 const SARVAM_BASE = 'https://api.sarvam.ai';
+const SARVAM_APP_RUNTIME_BASE = 'https://apps.sarvam.ai/api/app-runtime';
 
 export default async (req: Request) => {
   const apiKey = process.env.SARVAM_API_KEY;
@@ -17,10 +18,20 @@ export default async (req: Request) => {
     .replace(/^\/api\/sarvam/, '')
     .replace(/^\/\.netlify\/functions\/sarvam/, '');
 
-  const targetUrl = `${SARVAM_BASE}${subPath}${url.search}`;
+  const isAppRuntime =
+    subPath === '/app-runtime' || subPath.startsWith('/app-runtime/');
+
+  const runtimeSubPath = subPath.replace(/^\/app-runtime/, '');
+  const targetUrl = isAppRuntime
+    ? `${SARVAM_APP_RUNTIME_BASE}${runtimeSubPath}${url.search}`
+    : `${SARVAM_BASE}${subPath}${url.search}`;
 
   const headers = new Headers();
-  headers.set('api-subscription-key', apiKey);
+  if (isAppRuntime) {
+    headers.set('X-API-Key', apiKey);
+  } else {
+    headers.set('api-subscription-key', apiKey);
+  }
 
   const contentType = req.headers.get('content-type');
   if (contentType) {
