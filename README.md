@@ -1,12 +1,12 @@
 # CheckItIn — Multilingual Voice & Document AI Gym Logger
 
-**CheckItIn** is a fast, voice-first workout logger built for Indian gyms. Hold the mic to log sets in natural speech or code-mixed Indian languages (like Tanglish/Hinglish), toggle **Sarvam Dictate** for filler-free cleanup on short clips, ask **Spot me (Aarav)** for instant form and rest-time coaching, scan a photo or PDF of your workout plan with **Sarvam Document AI**, get instant muscle-group tagging via **Sarvam Prism**, search past sessions semantically with **Token Factory**, and hear spoken coaching tips back in your language with **Bulbul v4 Flash**.
+**CheckItIn** is a fast, voice-first workout logger built for Indian gyms. Hold the mic to log sets in natural speech or code-mixed Indian languages (like Tanglish/Hinglish), toggle **Sarvam Dictate** for filler-free cleanup on short clips, ask **Spot me (Aarav)** for instant form and rest-time coaching, scan a photo or PDF of your workout plan with **Sarvam Document AI**, get instant muscle-group tagging via **Sarvam Prism**, search past sessions semantically with **Token Factory**, hear spoken coaching tips back in your language with **Bulbul v4 Flash**, and watch multilingual dubbed demos powered by **Sarvam Content Studio**.
 
 **Live Demo:** [https://checkitin.netlify.app](https://checkitin.netlify.app)
 
 ---
 
-## Sarvam AI Stack (8 Verified Products)
+## Sarvam AI Stack (9 Verified Products)
 
 | Product | Model / Endpoint | Role in CheckItIn |
 | :--- | :--- | :--- |
@@ -18,6 +18,15 @@
 | **Sarvam Prism** | `sarvam-prism` (`/v2/systemone`) | Fast calibrated classification of exercises into muscle groups (`Chest`, `Back`, `Legs`, `Shoulders`, `Arms`, `Core`, `Cardio`) |
 | **Sarvam Document AI** | `/doc-ai/v1/job/extract` | Scans uploaded workout plan images/PDFs into structured exercises, sets, reps, and weights |
 | **Token Factory (Embeddings)** | `embeddinggemma-2` (`/v2/embeddings`) | Powers semantic search (`Find similar`) over logged workouts using 768-dim vectors and cosine similarity |
+| **Sarvam Content Studio** | Dubbing (`Urban colloquial` + Voice Cloning) | Dubs the English CheckItIn walkthrough into Tamil (`ta-IN`) and Hindi (`hi-IN`) while preserving speaker voice |
+
+---
+
+### Multilingual Demo (Sarvam Content Studio)
+- Main video (EN): `https://drive.google.com/file/d/1oJWB9imgFgh4h8GUBiQO7pe6P7eKsnLQ/view?usp=drive_link`
+- Tamil dub (`ta-IN`): `https://drive.google.com/file/d/1Ilk_oerxVnRv3DbCmGpDojzdTKps5ZB2/view?usp=drive_link`
+- Hindi dub (`hi-IN`): `https://drive.google.com/file/d/1WrB49J-OYGoQX_YvpTDlM7E4cNHAdOvt/view?usp=drive_link`
+- Screenshot (proof done in Sarvam Content Studio): `https://drive.google.com/file/d/1ATTH9b9XfHSKkutlv61ayK_SUFHcPad_/view?usp=drive_link`
 
 ---
 
@@ -50,6 +59,7 @@ CheckItIn supports voice logging, translation, and coaching across **11 Indian l
 - **Scan Plan (Document AI):** Upload a `.png`, `.jpg`, or `.pdf` workout sheet to batch-import exercises, sets, reps, and weights automatically.
 - **Instant Muscle Tagging (Sarvam Prism):** Each logged or imported exercise is classified into its primary muscle group with confidence fallback.
 - **Live Translation & Spoken Coach Tips:** Translate tips with Mayura and play them back via Bulbul v4 Flash.
+- **Multilingual Walkthroughs (Content Studio):** Dubbed Tamil and Hindi demo videos generated with speaker voice cloning and `Urban colloquial` translation style.
 - **Inspect JSON View:** Toggle between polished workout cards and the raw structured JSON log.
 - **Rest Timer, Streaks & Daily Summary:** Track total sets, total volume (kg), and daily streaks with local persistence.
 
