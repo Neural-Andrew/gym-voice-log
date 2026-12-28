@@ -1,4 +1,5 @@
 const SARVAM_BASE = 'https://api.sarvam.ai';
+const SARVAM_CHAT_MODEL = 'sarvam-105b-conversations';
 
 const AARAV_SYSTEM_PROMPT =
   'You are Aarav, a concise, high-energy gym spotter and strength coach inside the CheckItIn app. ' +
@@ -50,7 +51,7 @@ export default async (req: Request) => {
         'api-subscription-key': apiKey,
       },
       body: JSON.stringify({
-        model: 'sarvam-m',
+        model: SARVAM_CHAT_MODEL,
         messages: [
           { role: 'system', content: AARAV_SYSTEM_PROMPT },
           { role: 'user', content: message },
@@ -75,7 +76,7 @@ export default async (req: Request) => {
       data?.choices?.[0]?.message?.content?.trim() ||
       'Keep your form locked in, breathe through the rep, and rest 60–90s before your next set.';
 
-    return new Response(JSON.stringify({ reply, model: 'sarvam-m' }), {
+    return new Response(JSON.stringify({ reply, model: SARVAM_CHAT_MODEL }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });
