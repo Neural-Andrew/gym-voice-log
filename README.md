@@ -1,12 +1,12 @@
 # CheckItIn — Multilingual Voice & Document AI Gym Logger
 
-**CheckItIn** is a fast, voice-first workout logger built for Indian gyms. Hold the mic to log sets in natural speech or code-mixed Indian languages (like Tanglish/Hinglish), toggle **Sarvam Dictate** for filler-free cleanup on short clips, ask **Spot me (Aarav)** for instant form and rest-time coaching, scan a photo or PDF of your workout plan with **Sarvam Document AI**, get instant muscle-group tagging via **Sarvam Prism**, search past sessions semantically with **Token Factory**, hear spoken coaching tips back in your language with **Bulbul v4 Flash**, watch multilingual dubbed demos powered by **Sarvam Content Studio**, and run daily accountability summaries with **Sarvam Cowork**.
+**CheckItIn** is a fast, voice-first workout logger built for Indian gyms. Hold the mic to log sets in natural speech or code-mixed Indian languages (like Tanglish/Hinglish), toggle **Sarvam Dictate** for filler-free cleanup on short clips, ask **Spot me (Aarav)** for instant form and rest-time coaching, talk live with **Aarav** via **Sarvam Voice Agents**, scan a photo or PDF of your workout plan with **Sarvam Document AI**, get instant muscle-group tagging via **Sarvam Prism**, search past sessions semantically with **Token Factory**, hear spoken coaching tips back in your language with **Bulbul v4 Flash**, watch multilingual dubbed demos powered by **Sarvam Content Studio**, and run daily accountability summaries with **Sarvam Cowork**.
 
 **Live Demo:** [https://checkitin.netlify.app](https://checkitin.netlify.app)
 
 ---
 
-## Sarvam AI Stack (10 Verified Products)
+## Sarvam AI Stack (11 Verified Products)
 
 | Product | Model / Endpoint | Role in CheckItIn |
 | :--- | :--- | :--- |
@@ -20,6 +20,7 @@
 | **Token Factory (Embeddings)** | `embeddinggemma-2` (`/v2/embeddings`) | Powers semantic search (`Find similar`) over logged workouts using 768-dim vectors and cosine similarity |
 | **Sarvam Content Studio** | Dubbing (`Urban colloquial` + Voice Cloning) | Dubs the English CheckItIn walkthrough into Tamil (`ta-IN`) and Hindi (`hi-IN`) while preserving speaker voice |
 | **Sarvam Cowork** | Projects & Agent Tools | Runs the `CheckItIn — Front Alphas` accountability workflow: daily volume calculation, tracker tables, session wins, and next-session check-in reminders |
+| **Sarvam Voice Agents** | Voice Agent Builder (`Aarav — CheckItIn Gym Spotter`) | Conversational voice check-in coach for rest-time pacing, form cues, and progressive overload tips in English and Tanglish |
 
 ---
 
@@ -34,6 +35,12 @@
 ### Team Accountability Workflow (Sarvam Cowork)
 - **Workspace:** `CheckItIn — Front Alphas` (daily volume recap, tracker table & check-in reminder)
 - **Proof (screenshot):** [View Cowork proof](https://drive.google.com/file/d/1rOt9kXqhxsm910QaR5RbLb0bqXOVp18D/view?usp=sharing)
+
+---
+
+### Live Voice Coach (Sarvam Voice Agents)
+- **Agent:** `Aarav — CheckItIn Gym Spotter` (voice check-ins, rest-time pacing & form cues in English/Tanglish)
+- **Proof (screenshot):** [View Voice Agents proof](https://drive.google.com/file/d/1FzWgTLWuvPVZmUzSZE5QmlCGAhTK-jcu/view?usp=drive_link)
 
 ---
 
@@ -60,6 +67,7 @@ CheckItIn supports voice logging, translation, and coaching across **11 Indian l
 ## Key Features
 
 - **Spot me (Aarav) Live Coach:** Custom `SpotMeDrawer` and `useAaravCoach` hook backed by a secure Netlify proxy (`POST /api/sarvam/app-runtime` → `sarvam-105b-conversations`) for 1–2 sentence, high-energy coaching on rest times, form, progressive overload, and recovery in English, Tamil, or Tanglish.
+- **Voice Check-In Agent (Sarvam Voice Agents):** Dedicated `Aarav — CheckItIn Gym Spotter` conversational voice agent for real-time session check-ins and rest-time coaching.
 - **Hold-to-Talk Voice Logging (Saaras v4):** Record a set in any supported language and convert it straight into structured cards.
 - **Sarvam Dictate Toggle:** Switch on **Dictate** for short (< 30s) gym clips to strip filler words, fix self-corrections, and apply custom gym terminology.
 - **Semantic Workout Search (Token Factory):** Search past sessions by meaning (e.g., *"heavy back day"*) with percentage match badges powered by `embeddinggemma-2`.
