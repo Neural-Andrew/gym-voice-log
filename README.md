@@ -92,10 +92,3 @@ npm run dev
 Open http://localhost:3000/ in your browser.
 
 
-Save `README.md`, then run this in PowerShell to commit and push:
-
-```powershell
-git add README.md src/services/aiService.ts src/utils/workoutEmbeddings.ts src/App.tsx src/components/VoiceLoggerCard.tsx
-git commit -m "Docs: Update README with all 8 Sarvam products, live link, and 11 languages"
-git push
-git status
