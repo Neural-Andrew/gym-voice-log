@@ -35,6 +35,7 @@ import { RestTimerBar } from './components/RestTimerBar';
 import { WorkoutCard } from './components/WorkoutCard';
 import { JsonInspector } from './components/JsonInspector';
 import { CoachMascot } from './components/CoachMascot';
+import { SpotMeDrawer } from './components/SpotMeDrawer';
 
 const MASCOT_ENABLED_KEY = 'checkitin_mascot_enabled_v1';
 
@@ -677,6 +678,8 @@ export default function App() {
           workoutCount={workouts.length}
         />
       </div>
+
+      <SpotMeDrawer />
     </div>
   );
 }
