@@ -1,6 +1,6 @@
 # CheckItIn — Multilingual Voice & Document AI Gym Logger
 
-**CheckItIn** is a fast, voice-first workout logger built for Indian gyms. Hold the mic to log sets in natural speech or code-mixed Indian languages (like Tanglish/Hinglish), toggle **Sarvam Dictate** for filler-free cleanup on short clips, scan a photo or PDF of your workout plan with **Sarvam Document AI**, get instant muscle-group tagging via **Sarvam Prism**, search past sessions semantically with **Token Factory**, and hear spoken coaching tips back in your language with **Bulbul v4 Flash**.
+**CheckItIn** is a fast, voice-first workout logger built for Indian gyms. Hold the mic to log sets in natural speech or code-mixed Indian languages (like Tanglish/Hinglish), toggle **Sarvam Dictate** for filler-free cleanup on short clips, ask **Spot me (Aarav)** for instant form and rest-time coaching, scan a photo or PDF of your workout plan with **Sarvam Document AI**, get instant muscle-group tagging via **Sarvam Prism**, search past sessions semantically with **Token Factory**, and hear spoken coaching tips back in your language with **Bulbul v4 Flash**.
 
 **Live Demo:** [https://checkitin.netlify.app](https://checkitin.netlify.app)
 
@@ -12,7 +12,7 @@
 | :--- | :--- | :--- |
 | **Saaras v4 (STT)** | `saaras:v4` (`/speech-to-text`) | Transcribes gym voice notes in `codemix` mode across 11 Indian languages |
 | **Sarvam Dictate** | `/v2/dictate` | Cleans up short (< 30s) code-mixed dictation using custom gym vocabulary (`word`, `sounds_like`, `description`) |
-| **Sarvam 105B** | `sarvam-105b-conversations` (`/v2/chat/completions`) | Parses natural-language/code-mixed logs into structured JSON (`exercise`, `sets`, `reps`, `weightKg`, `feel`, `coachTip`) |
+| **Sarvam 105B** | `sarvam-105b-conversations` (`/v1/chat/completions` & `/v2/chat/completions`) | Parses natural-language/code-mixed logs into structured JSON (`exercise`, `sets`, `reps`, `weightKg`, `feel`, `coachTip`) and powers the **Spot me (Aarav)** live gym coach drawer |
 | **Bulbul v4 Flash (TTS)** | `bulbul:v4-flash` (`/text-to-speech`) | Reads personalized coaching tips aloud in the user's selected language |
 | **Mayura / Sarvam Translate** | `mayura:v1` (`/translate`) | Translates workout notes and coach tips across all 11 supported languages (`modern-colloquial` mode) |
 | **Sarvam Prism** | `sarvam-prism` (`/v2/systemone`) | Fast calibrated classification of exercises into muscle groups (`Chest`, `Back`, `Legs`, `Shoulders`, `Arms`, `Core`, `Cardio`) |
@@ -43,6 +43,7 @@ CheckItIn supports voice logging, translation, and coaching across **11 Indian l
 
 ## Key Features
 
+- **Spot me (Aarav) Live Coach:** Custom `SpotMeDrawer` and `useAaravCoach` hook backed by a secure Netlify proxy (`POST /api/sarvam/app-runtime` → `sarvam-105b-conversations`) for 1–2 sentence, high-energy coaching on rest times, form, progressive overload, and recovery in English, Tamil, or Tanglish.
 - **Hold-to-Talk Voice Logging (Saaras v4):** Record a set in any supported language and convert it straight into structured cards.
 - **Sarvam Dictate Toggle:** Switch on **Dictate** for short (< 30s) gym clips to strip filler words, fix self-corrections, and apply custom gym terminology.
 - **Semantic Workout Search (Token Factory):** Search past sessions by meaning (e.g., *"heavy back day"*) with percentage match badges powered by `embeddinggemma-2`.
@@ -57,7 +58,7 @@ CheckItIn supports voice logging, translation, and coaching across **11 Indian l
 ## Tech Stack
 
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS, Lucide Icons
-- **Deployment & Proxy:** Netlify + Netlify Functions (`netlify/functions/sarvam.ts`) routing `/api/sarvam/*` securely to `https://api.sarvam.ai` using `SARVAM_API_KEY`
+- **Deployment & Proxy:** Netlify + Netlify Functions (`netlify/functions/sarvam.ts`) routing `/api/sarvam/*` securely to `https://api.sarvam.ai` using server-side `SARVAM_API_KEY` (never exposed to the client)
 
 ---
 
