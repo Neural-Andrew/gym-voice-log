@@ -182,6 +182,11 @@ export function incrementStreakOnLog(current: StreakData): StreakData {
   return updated;
 }
 
+export function formatStreakDay(day: number): string {
+  const safeDay = Math.max(1, Math.floor(day));
+  return `Day ${safeDay}`;
+}
+
 export function loadLanguage(): SupportedLanguage {
   try {
     const saved = localStorage.getItem(LANGUAGE_KEY) as SupportedLanguage | null;
