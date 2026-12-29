@@ -1,8 +1,8 @@
 # CheckItIn — Multilingual Voice & Document AI Gym Logger
 
-**CheckItIn** is a fast, voice-first workout logger built for Indian gyms. Hold the mic to log sets in natural speech or code-mixed Indian languages (like Tanglish/Hinglish), toggle **Sarvam Dictate** for filler-free cleanup on short clips, ask **Spot me (Aarav)** for instant form and rest-time coaching, talk live with **Aarav** via **Sarvam Voice Agents**, scan a photo or PDF of your workout plan with **Sarvam Document AI**, get instant muscle-group tagging via **Sarvam Prism**, search past sessions semantically with **Token Factory**, hear spoken coaching tips back in your language with **Bulbul v4 Flash**, watch multilingual dubbed demos powered by **Sarvam Content Studio**, and run daily accountability summaries with **Sarvam Cowork**.
+**CheckItIn** is a fast, voice-first workout logger built for Indian gyms. Hold the mic to log sets in natural speech or code-mixed Indian languages (like Tanglish and Hinglish), toggle **Sarvam Dictate** for filler-free cleanup on short clips, ask **Spot me (Aarav)** for instant form and rest-time coaching, talk live with **Aarav** via **Sarvam Voice Agents**, scan a photo or PDF of your workout plan with **Sarvam Document AI**, get instant muscle-group tagging via **Sarvam Prism**, search past sessions semantically with **Token Factory**, hear spoken coaching tips back in your language with **Bulbul v4 Flash**, watch multilingual dubbed demos powered by **Sarvam Content Studio**, and run daily accountability summaries with **Sarvam Cowork**.
 
-**Live Demo:** [https://checkitin.netlify.app](https://checkitin.netlify.app)
+**Live Demo:** [https://checkitin.netlify.app](https://checkitin.netlify.app) · **Stack:** 11/11 Sarvam AI Products · **Languages:** 11 Indian Languages
 
 ---
 
@@ -24,43 +24,16 @@
 
 ---
 
-### Multilingual Demo (Sarvam Content Studio)
-- **Main video (EN):** [Watch English walkthrough](https://drive.google.com/file/d/1oJWB9imgFgh4h8GUBiQO7pe6P7eKsnLQ/view?usp=drive_link)
-- **Tamil dub (`ta-IN`):** [Watch Tamil dub](https://drive.google.com/file/d/1Ilk_oerxVnRv3DbCmGpDojzdTKps5ZB2/view?usp=drive_link)
-- **Hindi dub (`hi-IN`):** [Watch Hindi dub](https://drive.google.com/file/d/1WrB49J-OYGoQX_YvpTDlM7E4cNHAdOvt/view?usp=drive_link)
-- **Screenshot (proof done in Sarvam Content Studio):** [View Content Studio proof](https://drive.google.com/file/d/1ATTH9b9XfHSKkutlv61ayK_SUFHcPad_/view?usp=drive_link)
+## Reviewer Proof Links (Content Studio, Cowork & Voice Agents)
 
----
-
-### Team Accountability Workflow (Sarvam Cowork)
-- **Workspace:** `CheckItIn — Front Alphas` (daily volume recap, tracker table & check-in reminder)
-- **Proof (screenshot):** [View Cowork proof](https://drive.google.com/file/d/1rOt9kXqhxsm910QaR5RbLb0bqXOVp18D/view?usp=sharing)
-
----
-
-### Live Voice Coach (Sarvam Voice Agents)
-- **Agent:** `Aarav — CheckItIn Gym Spotter` (voice check-ins, rest-time pacing & form cues in English/Tanglish)
-- **Proof (screenshot):** [View Voice Agents proof](https://drive.google.com/file/d/1FzWgTLWuvPVZmUzSZE5QmlCGAhTK-jcu/view?usp=drive_link)
-
----
-
-## Supported Indian Languages (11)
-
-CheckItIn supports voice logging, translation, and coaching across **11 Indian languages**:
-
-1. **English (India)** (`en-IN`)
-2. **Hindi** (`hi-IN`)
-3. **Tamil** (`ta-IN`)
-4. **Telugu** (`te-IN`)
-5. **Kannada** (`kn-IN`)
-6. **Malayalam** (`ml-IN`)
-7. **Bengali** (`bn-IN`)
-8. **Marathi** (`mr-IN`)
-9. **Gujarati** (`gu-IN`)
-10. **Punjabi** (`pa-IN`)
-11. **Odia** (`od-IN`)
-
-*(Supports code-mixed input like Tanglish and Hinglish out of the box.)*
+| Product | Details | Proof Link |
+| :--- | :--- | :--- |
+| **Content Studio (EN)** | Original English walkthrough | [Watch English walkthrough](https://drive.google.com/file/d/1oJWB9imgFgh4h8GUBiQO7pe6P7eKsnLQ/view?usp=drive_link) |
+| **Content Studio (Tamil)** | `ta-IN` dub (`Urban colloquial` + voice cloning) | [Watch Tamil dub](https://drive.google.com/file/d/1Ilk_oerxVnRv3DbCmGpDojzdTKps5ZB2/view?usp=drive_link) |
+| **Content Studio (Hindi)** | `hi-IN` dub (`Urban colloquial` + voice cloning) | [Watch Hindi dub](https://drive.google.com/file/d/1WrB49J-OYGoQX_YvpTDlM7E4cNHAdOvt/view?usp=drive_link) |
+| **Content Studio (UI)** | Screenshot of project in Sarvam Content Studio | [View Content Studio proof](https://drive.google.com/file/d/1ATTH9b9XfHSKkutlv61ayK_SUFHcPad_/view?usp=drive_link) |
+| **Sarvam Cowork** | `CheckItIn — Front Alphas` daily recap & tracker | [View Cowork proof](https://drive.google.com/file/d/1rOt9kXqhxsm910QaR5RbLb0bqXOVp18D/view?usp=sharing) |
+| **Sarvam Voice Agents** | `Aarav — CheckItIn Gym Spotter` live voice coach | [View Voice Agents proof](https://drive.google.com/file/d/1FzWgTLWuvPVZmUzSZE5QmlCGAhTK-jcu/view?usp=drive_link) |
 
 ---
 
@@ -81,10 +54,19 @@ CheckItIn supports voice logging, translation, and coaching across **11 Indian l
 
 ---
 
-## Tech Stack
+## Supported Indian Languages (11)
+
+CheckItIn supports voice logging, translation, and coaching across **11 Indian languages** *(with code-mixed input like Tanglish and Hinglish out of the box)*:
+
+`en-IN` English (India) · `hi-IN` Hindi · `ta-IN` Tamil · `te-IN` Telugu · `kn-IN` Kannada · `ml-IN` Malayalam · `bn-IN` Bengali · `mr-IN` Marathi · `gu-IN` Gujarati · `pa-IN` Punjabi · `od-IN` Odia
+
+---
+
+## Architecture & Tech Stack
 
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS, Lucide Icons
-- **Deployment & Proxy:** Netlify + Netlify Functions (`netlify/functions/sarvam.ts`) routing `/api/sarvam/*` securely to `https://api.sarvam.ai` using server-side `SARVAM_API_KEY` (never exposed to the client)
+- **Backend Proxy:** Netlify Functions (`netlify/functions/sarvam.ts`) securely routing `/api/sarvam/*` requests to `https://api.sarvam.ai`
+- **Security:** `SARVAM_API_KEY` stays strictly server-side in Netlify environment variables and is never exposed to the browser client.
 
 ---
 
